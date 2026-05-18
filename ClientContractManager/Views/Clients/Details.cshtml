@@ -1,0 +1,26 @@
+﻿@model ClientContractManager.Models.Client
+
+@{
+    ViewData["Title"] = "Client Details";
+}
+
+<h1>Client Details</h1>
+
+<div>
+    <hr />
+    <dl class="row">
+        <dt class="col-sm-2">Name</dt>
+        <dd class="col-sm-10">@Model.Name</dd>
+
+        <dt class="col-sm-2">Contact Details</dt>
+        <dd class="col-sm-10">@Model.ContactDetails</dd>
+
+        <dt class="col-sm-2">Region</dt>
+        <dd class="col-sm-10">@Model.Region</dd>
+    </dl>
+</div>
+
+<div>
+    <a asp-action="Edit" asp-route-id="@Model.ClientId" class="btn btn-primary">Edit</a>
+    <a asp-action="Index" class="btn btn-secondary">Back to List</a>
+</div>

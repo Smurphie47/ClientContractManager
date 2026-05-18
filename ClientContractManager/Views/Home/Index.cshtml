@@ -1,0 +1,25 @@
+﻿@{
+    ViewData["Title"] = "Home";
+}
+
+<div class="home-hero text-center">
+    <h1 class="display-3 fw-bold mb-3">Welcome to Client Contract Manager</h1>
+
+    <p class="lead mb-4">
+        Manage clients, contracts, signed agreements, and service requests in one place.
+    </p>
+
+    <div class="d-flex justify-content-center gap-3 flex-wrap">
+        <a asp-controller="Clients" asp-action="Index" class="btn btn-primary btn-lg">
+            View Clients
+        </a>
+
+        <a asp-controller="Contracts" asp-action="Index" class="btn btn-success btn-lg">
+            View Contracts
+        </a>
+
+        <a asp-controller="ServiceRequests" asp-action="Index" class="btn btn-secondary btn-lg">
+            View Service Requests
+        </a>
+    </div>
+</div>
