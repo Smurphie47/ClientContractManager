@@ -482,3 +482,7 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Uploaded signed agreement files
+ClientContractManager/wwwroot/signed-agreements/*
+!ClientContractManager/wwwroot/signed-agreements/.gitkeep
