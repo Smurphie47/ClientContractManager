@@ -1,4 +1,4 @@
-﻿@model ClientContractManager.Models.Contract
+﻿@model ClientContractManager.DTOs.ContractDto
 
 @{
     ViewData["Title"] = "Contract Details";
@@ -10,7 +10,7 @@
     <hr />
     <dl class="row">
         <dt class="col-sm-3">Client</dt>
-        <dd class="col-sm-9">@Model.Client?.Name</dd>
+        <dd class="col-sm-9">@Model.ClientName</dd>
 
         <dt class="col-sm-3">Start Date</dt>
         <dd class="col-sm-9">@Model.StartDate.ToShortDateString()</dd>
@@ -41,6 +41,6 @@
 </div>
 
 <div>
-    <a asp-action="Edit" asp-route-id="@Model.ContractId" class="btn btn-primary">Edit</a>
+    <a asp-action="Edit" asp-route-id="@Model.ContractId" class="btn btn-primary">Edit Status</a>
     <a asp-action="Index" class="btn btn-secondary">Back to List</a>
 </div>

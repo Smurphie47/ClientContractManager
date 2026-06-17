@@ -1,14 +1,24 @@
 using ClientContractManager.Data;
+using ClientContractManager.Services;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add database connection
+// Existing database connection still remains for now while we refactor step by step.
+// The Contracts section uses the Web API through HttpClient.
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// Add HttpClient for external API calls
-builder.Services.AddHttpClient();
+// Read API base URL from appsettings.json or docker-compose environment variable.
+// Local default: https://localhost:7081/
+// Docker value: http://clientcontractmanager-api:8080/
+string apiBaseUrl = builder.Configuration["ApiSettings:BaseUrl"] ?? "https://localhost:7081/";
+
+// Register MVC API service that calls the backend Web API
+builder.Services.AddHttpClient<IContractApiService, ContractApiService>(client =>
+{
+    client.BaseAddress = new Uri(apiBaseUrl);
+});
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
@@ -24,7 +34,6 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-// Allow uploaded files to be served/downloaded from wwwroot
 app.UseStaticFiles();
 
 app.UseRouting();

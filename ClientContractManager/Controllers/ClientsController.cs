@@ -48,7 +48,7 @@ namespace ClientContractManager.Controllers
         // POST: Clients/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("ClientId,Name,ContactDetails,Region")] Client client)
+        public async Task<IActionResult> Create(Client client)
         {
             if (ModelState.IsValid)
             {
@@ -81,7 +81,7 @@ namespace ClientContractManager.Controllers
         // POST: Clients/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, [Bind("ClientId,Name,ContactDetails,Region")] Client client)
+        public async Task<IActionResult> Edit(int id, Client client)
         {
             if (id != client.ClientId)
             {
@@ -97,7 +97,7 @@ namespace ClientContractManager.Controllers
                 }
                 catch (DbUpdateConcurrencyException)
                 {
-                    if (!_context.Clients.Any(e => e.ClientId == client.ClientId))
+                    if (!ClientExists(client.ClientId))
                     {
                         return NotFound();
                     }
@@ -144,6 +144,11 @@ namespace ClientContractManager.Controllers
             }
 
             return RedirectToAction(nameof(Index));
+        }
+
+        private bool ClientExists(int id)
+        {
+            return _context.Clients.Any(e => e.ClientId == id);
         }
     }
 }

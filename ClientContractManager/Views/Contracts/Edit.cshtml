@@ -1,41 +1,39 @@
-﻿@model ClientContractManager.Models.Contract
-@using Microsoft.AspNetCore.Mvc.Rendering
+﻿@model ClientContractManager.DTOs.ContractDto
 
 @{
-    ViewData["Title"] = "Edit Contract";
+    ViewData["Title"] = "Edit Contract Status";
 }
 
-<h1>Edit Contract</h1>
+<h1>Edit Contract Status</h1>
 
 <hr />
 
 <div class="row">
     <div class="col-md-5">
-        <form asp-action="Edit" asp-route-id="@Model.ContractId" enctype="multipart/form-data" method="post">
+        <form asp-action="Edit" asp-route-id="@Model.ContractId" method="post">
             <input type="hidden" asp-for="ContractId" />
+            <input type="hidden" asp-for="ClientId" />
+            <input type="hidden" asp-for="ClientName" />
+            <input type="hidden" asp-for="StartDate" />
+            <input type="hidden" asp-for="EndDate" />
+            <input type="hidden" asp-for="ServiceLevel" />
             <input type="hidden" asp-for="SignedAgreementFileName" />
 
             <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 
-            <div class="form-group mb-3">
-                <label asp-for="ClientId" class="control-label">Client</label>
-                <select asp-for="ClientId" class="form-control" asp-items="@(ViewData["ClientId"] as SelectList)">
-                    <option value="">-- Select Client --</option>
-                </select>
-                <span asp-validation-for="ClientId" class="text-danger"></span>
-            </div>
+            <dl class="row mb-4">
+                <dt class="col-sm-4">Client</dt>
+                <dd class="col-sm-8">@Model.ClientName</dd>
 
-            <div class="form-group mb-3">
-                <label asp-for="StartDate" class="control-label"></label>
-                <input asp-for="StartDate" class="form-control" type="date" />
-                <span asp-validation-for="StartDate" class="text-danger"></span>
-            </div>
+                <dt class="col-sm-4">Start Date</dt>
+                <dd class="col-sm-8">@Model.StartDate.ToShortDateString()</dd>
 
-            <div class="form-group mb-3">
-                <label asp-for="EndDate" class="control-label"></label>
-                <input asp-for="EndDate" class="form-control" type="date" />
-                <span asp-validation-for="EndDate" class="text-danger"></span>
-            </div>
+                <dt class="col-sm-4">End Date</dt>
+                <dd class="col-sm-8">@Model.EndDate.ToShortDateString()</dd>
+
+                <dt class="col-sm-4">Service Level</dt>
+                <dd class="col-sm-8">@Model.ServiceLevel</dd>
+            </dl>
 
             <div class="form-group mb-3">
                 <label asp-for="Status" class="control-label"></label>
@@ -81,32 +79,8 @@
                 <span asp-validation-for="Status" class="text-danger"></span>
             </div>
 
-            <div class="form-group mb-3">
-                <label asp-for="ServiceLevel" class="control-label"></label>
-                <input asp-for="ServiceLevel" class="form-control" />
-                <span asp-validation-for="ServiceLevel" class="text-danger"></span>
-            </div>
-
-            <div class="form-group mb-3">
-                <label class="control-label">Replace Signed Agreement PDF</label>
-                <input type="file" name="signedAgreement" class="form-control" accept="application/pdf" />
-
-                @if (!string.IsNullOrEmpty(Model.SignedAgreementFileName))
-                {
-                    <small class="form-text text-muted">
-                        Current file: @Model.SignedAgreementFileName
-                    </small>
-                }
-                else
-                {
-                    <small class="form-text text-muted">
-                        No signed agreement currently uploaded.
-                    </small>
-                }
-            </div>
-
             <div class="form-group">
-                <input type="submit" value="Save" class="btn btn-primary" />
+                <input type="submit" value="Save Status" class="btn btn-primary" />
                 <a asp-action="Index" class="btn btn-secondary">Back to List</a>
             </div>
         </form>

@@ -1,5 +1,6 @@
 ﻿using ClientContractManager.Data;
-using ClientContractManager.Models;
+using ClientContractManager.DTOs;
+using ClientContractManager.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -8,11 +9,16 @@ namespace ClientContractManager.Controllers
 {
     public class ContractsController : Controller
     {
+        private readonly IContractApiService _contractApiService;
         private readonly ApplicationDbContext _context;
         private readonly IWebHostEnvironment _webHostEnvironment;
 
-        public ContractsController(ApplicationDbContext context, IWebHostEnvironment webHostEnvironment)
+        public ContractsController(
+            IContractApiService contractApiService,
+            ApplicationDbContext context,
+            IWebHostEnvironment webHostEnvironment)
         {
+            _contractApiService = contractApiService;
             _context = context;
             _webHostEnvironment = webHostEnvironment;
         }
@@ -20,30 +26,13 @@ namespace ClientContractManager.Controllers
         // GET: Contracts
         public async Task<IActionResult> Index(string? status, DateTime? startDate, DateTime? endDate)
         {
-            var contracts = _context.Contracts
-                .Include(c => c.Client)
-                .AsQueryable();
-
-            if (!string.IsNullOrWhiteSpace(status))
-            {
-                contracts = contracts.Where(c => c.Status == status);
-            }
-
-            if (startDate.HasValue)
-            {
-                contracts = contracts.Where(c => c.StartDate >= startDate.Value);
-            }
-
-            if (endDate.HasValue)
-            {
-                contracts = contracts.Where(c => c.EndDate <= endDate.Value);
-            }
+            var contracts = await _contractApiService.GetContractsAsync(status, startDate, endDate);
 
             ViewData["CurrentStatus"] = status;
             ViewData["CurrentStartDate"] = startDate?.ToString("yyyy-MM-dd");
             ViewData["CurrentEndDate"] = endDate?.ToString("yyyy-MM-dd");
 
-            return View(await contracts.ToListAsync());
+            return View(contracts);
         }
 
         // GET: Contracts/Details/5
@@ -54,9 +43,7 @@ namespace ClientContractManager.Controllers
                 return NotFound();
             }
 
-            var contract = await _context.Contracts
-                .Include(c => c.Client)
-                .FirstOrDefaultAsync(m => m.ContractId == id);
+            var contract = await _contractApiService.GetContractByIdAsync(id.Value);
 
             if (contract == null)
             {
@@ -67,46 +54,61 @@ namespace ClientContractManager.Controllers
         }
 
         // GET: Contracts/Create
-        public IActionResult Create()
+        public async Task<IActionResult> Create()
         {
-            ViewData["ClientId"] = new SelectList(_context.Clients, "ClientId", "Name");
+            var clients = await _context.Clients.ToListAsync();
+            ViewBag.ClientId = new SelectList(clients, "ClientId", "Name");
+
             return View();
         }
 
         // POST: Contracts/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(Contract contract, IFormFile? signedAgreement)
+        public async Task<IActionResult> Create(CreateContractDto createContractDto, IFormFile? signedAgreementFile)
         {
-            if (ModelState.IsValid)
+            if (!ModelState.IsValid)
             {
-                if (signedAgreement != null && signedAgreement.Length > 0)
-                {
-                    string uploadsFolder = Path.Combine(_webHostEnvironment.WebRootPath, "signed-agreements");
+                var clients = await _context.Clients.ToListAsync();
+                ViewBag.ClientId = new SelectList(clients, "ClientId", "Name", createContractDto.ClientId);
 
-                    if (!Directory.Exists(uploadsFolder))
-                    {
-                        Directory.CreateDirectory(uploadsFolder);
-                    }
-
-                    string uniqueFileName = Guid.NewGuid().ToString() + "_" + signedAgreement.FileName;
-                    string filePath = Path.Combine(uploadsFolder, uniqueFileName);
-
-                    using (var fileStream = new FileStream(filePath, FileMode.Create))
-                    {
-                        await signedAgreement.CopyToAsync(fileStream);
-                    }
-
-                    contract.SignedAgreementFileName = uniqueFileName;
-                }
-
-                _context.Add(contract);
-                await _context.SaveChangesAsync();
-                return RedirectToAction(nameof(Index));
+                return View(createContractDto);
             }
 
-            ViewData["ClientId"] = new SelectList(_context.Clients, "ClientId", "Name", contract.ClientId);
-            return View(contract);
+            if (signedAgreementFile != null && signedAgreementFile.Length > 0)
+            {
+                string uploadsFolder = Path.Combine(_webHostEnvironment.WebRootPath, "signed-agreements");
+
+                if (!Directory.Exists(uploadsFolder))
+                {
+                    Directory.CreateDirectory(uploadsFolder);
+                }
+
+                string originalFileName = Path.GetFileName(signedAgreementFile.FileName);
+                string uniqueFileName = $"{Guid.NewGuid()}_{originalFileName}";
+                string filePath = Path.Combine(uploadsFolder, uniqueFileName);
+
+                using (var fileStream = new FileStream(filePath, FileMode.Create))
+                {
+                    await signedAgreementFile.CopyToAsync(fileStream);
+                }
+
+                createContractDto.SignedAgreementFileName = uniqueFileName;
+            }
+
+            var createdContract = await _contractApiService.CreateContractAsync(createContractDto);
+
+            if (createdContract == null)
+            {
+                ModelState.AddModelError("", "The contract could not be created through the API. Please try again.");
+
+                var clients = await _context.Clients.ToListAsync();
+                ViewBag.ClientId = new SelectList(clients, "ClientId", "Name", createContractDto.ClientId);
+
+                return View(createContractDto);
+            }
+
+            return RedirectToAction(nameof(Index));
         }
 
         // GET: Contracts/Edit/5
@@ -117,21 +119,20 @@ namespace ClientContractManager.Controllers
                 return NotFound();
             }
 
-            var contract = await _context.Contracts.FindAsync(id);
+            var contract = await _contractApiService.GetContractByIdAsync(id.Value);
 
             if (contract == null)
             {
                 return NotFound();
             }
 
-            ViewData["ClientId"] = new SelectList(_context.Clients, "ClientId", "Name", contract.ClientId);
             return View(contract);
         }
 
         // POST: Contracts/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, Contract contract, IFormFile? signedAgreement)
+        public async Task<IActionResult> Edit(int id, ContractDto contract)
         {
             if (id != contract.ContractId)
             {
@@ -140,45 +141,17 @@ namespace ClientContractManager.Controllers
 
             if (ModelState.IsValid)
             {
-                try
+                bool updated = await _contractApiService.UpdateContractStatusAsync(id, contract.Status);
+
+                if (!updated)
                 {
-                    if (signedAgreement != null && signedAgreement.Length > 0)
-                    {
-                        string uploadsFolder = Path.Combine(_webHostEnvironment.WebRootPath, "signed-agreements");
-
-                        if (!Directory.Exists(uploadsFolder))
-                        {
-                            Directory.CreateDirectory(uploadsFolder);
-                        }
-
-                        string uniqueFileName = Guid.NewGuid().ToString() + "_" + signedAgreement.FileName;
-                        string filePath = Path.Combine(uploadsFolder, uniqueFileName);
-
-                        using (var fileStream = new FileStream(filePath, FileMode.Create))
-                        {
-                            await signedAgreement.CopyToAsync(fileStream);
-                        }
-
-                        contract.SignedAgreementFileName = uniqueFileName;
-                    }
-
-                    _context.Update(contract);
-                    await _context.SaveChangesAsync();
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    if (!_context.Contracts.Any(e => e.ContractId == contract.ContractId))
-                    {
-                        return NotFound();
-                    }
-
-                    throw;
+                    ModelState.AddModelError("", "The contract status could not be updated through the API.");
+                    return View(contract);
                 }
 
                 return RedirectToAction(nameof(Index));
             }
 
-            ViewData["ClientId"] = new SelectList(_context.Clients, "ClientId", "Name", contract.ClientId);
             return View(contract);
         }
 
@@ -190,9 +163,7 @@ namespace ClientContractManager.Controllers
                 return NotFound();
             }
 
-            var contract = await _context.Contracts
-                .Include(c => c.Client)
-                .FirstOrDefaultAsync(m => m.ContractId == id);
+            var contract = await _contractApiService.GetContractByIdAsync(id.Value);
 
             if (contract == null)
             {
@@ -205,30 +176,26 @@ namespace ClientContractManager.Controllers
         // POST: Contracts/Delete/5
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DeleteConfirmed(int id)
+        public IActionResult DeleteConfirmed(int id)
         {
-            var contract = await _context.Contracts.FindAsync(id);
-
-            if (contract != null)
-            {
-                _context.Contracts.Remove(contract);
-                await _context.SaveChangesAsync();
-            }
-
+            TempData["Message"] = "Delete through API will be added later if required.";
             return RedirectToAction(nameof(Index));
         }
 
         // GET: Contracts/DownloadAgreement/5
         public async Task<IActionResult> DownloadAgreement(int id)
         {
-            var contract = await _context.Contracts.FindAsync(id);
+            var contract = await _contractApiService.GetContractByIdAsync(id);
 
             if (contract == null || string.IsNullOrEmpty(contract.SignedAgreementFileName))
             {
                 return NotFound();
             }
 
-            string filePath = Path.Combine(_webHostEnvironment.WebRootPath, "signed-agreements", contract.SignedAgreementFileName);
+            string filePath = Path.Combine(
+                _webHostEnvironment.WebRootPath,
+                "signed-agreements",
+                contract.SignedAgreementFileName);
 
             if (!System.IO.File.Exists(filePath))
             {
